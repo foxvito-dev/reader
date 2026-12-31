@@ -45,7 +45,8 @@ input[type=range]{width:100%}
 <div class="row"><button id="prev">上一句</button><button id="again">重讀</button><button id="reset">由頭開始</button></div>
 <label>速度 <output id="rv"></output><input id="rate" type="range" min="0.4" max="1.4" step="0.05" value="0.8"></label>
 <button id="manage">🔒 管理篇章</button>
-<details><summary>語音及標點</summary>
+<details><summary>語音、標點及停頓</summary>
+<label>行內標點停頓 <output id="pv"></output><input id="pause" type="range" min="0.3" max="3" step="0.1" value="0.7"></label>
 <label><input type="checkbox" id="punct" checked> 讀出標點符號</label>
 <label>中文語音<select id="vzh"></select></label>
 <label>英文語音<select id="ven"></select></label>
@@ -123,7 +124,6 @@ function split(t){
 }
 
 const lines=t=>t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-const PAUSE=700;
 
 /* 標點讀法 */
 const ZH={'，':'逗號',',':'逗號','。':'句號','.':'句號','？':'問號','?':'問號','！':'感嘆號','!':'感嘆號','、':'頓號','：':'冒號',':':'冒號','；':'分號',';':'分號','「':'開引號','」':'關引號','『':'開雙引號','』':'關雙引號','“':'開引號','”':'關引號','（':'開括號','）':'關括號','(':'開括號',')':'關括號','《':'開書名號','》':'關書名號','〈':'開篇名號','〉':'關篇名號','…':'省略號','—':'破折號','－':'破折號','·':'間隔號','"':'引號',"'":'引號','‘':'開引號','’':'關引號','-':'橫線'};
@@ -177,7 +177,7 @@ function say(){
     if(v)u.voice=v;
     u.lang=v?v.lang:(zh?'zh-HK':'en-GB');
     u.rate=+$('rate').value;
-    u.onend=()=>{if(id===run)timer=setTimeout(()=>part(k+1),PAUSE)};
+    u.onend=()=>{if(id===run)timer=setTimeout(()=>part(k+1),+$('pause').value*1000)};
     u.onerror=e=>{if(id===run&&!['canceled','interrupted'].includes(e.error))$('msg').textContent='朗讀失敗，請再按「重讀」。'};
     synth.speak(u);
   };
@@ -264,6 +264,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('vRead')
 const rv=()=>$('rv').textContent=(+$('rate').value).toFixed(2)+'×';
 $('rate').value=store.get('reader.rate')||0.8;rv();
 $('rate').oninput=()=>{rv();store.set('reader.rate',+$('rate').value)};
+const pv=()=>$('pv').textContent=(+$('pause').value).toFixed(1)+' 秒';
+$('pause').value=store.get('reader.pause')||0.7;pv();
+$('pause').oninput=()=>{pv();store.set('reader.pause',+$('pause').value)};
 $('punct').checked=store.get('reader.punct')!==false;
 $('punct').onchange=()=>store.set('reader.punct',$('punct').checked);
 for(const id of ['vzh','ven'])$(id).onchange=()=>store.set('reader.'+id,$(id).value);
