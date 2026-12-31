@@ -122,6 +122,9 @@ function split(t){
   return out;
 }
 
+const lines=t=>t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+const PAUSE=700;
+
 /* 標點讀法 */
 const ZH={'，':'逗號',',':'逗號','。':'句號','.':'句號','？':'問號','?':'問號','！':'感嘆號','!':'感嘆號','、':'頓號','：':'冒號',':':'冒號','；':'分號',';':'分號','「':'開引號','」':'關引號','『':'開雙引號','』':'關雙引號','“':'開引號','”':'關引號','（':'開括號','）':'關括號','(':'開括號',')':'關括號','《':'開書名號','》':'關書名號','〈':'開篇名號','〉':'關篇名號','…':'省略號','—':'破折號','－':'破折號','·':'間隔號','"':'引號',"'":'引號','‘':'開引號','’':'關引號','-':'橫線'};
 const EN={',':'comma','.':'full stop','?':'question mark','!':'exclamation mark',':':'colon',';':'semicolon','"':'quote',"'":'quote','“':'open quote','”':'close quote','‘':'open quote','’':'close quote','(':'open bracket',')':'close bracket','…':'ellipsis','—':'dash','–':'dash','-':'hyphen'};
@@ -147,10 +150,11 @@ let books=store.get('reader.books')||[],bid=store.get('reader.bid'),list=[],i=-1
 const synth=window.speechSynthesis;
 const old=store.get('reader.text');
 if(!books.length&&old){books=[{id:'1',name:'篇章 1',text:old}];store.set('reader.books',books);store.set('reader.text','')}
-const stop=()=>synth&&synth.cancel();
+let run=0,timer;
+const stop=()=>{run++;clearTimeout(timer);synth&&synth.cancel()};
 function choose(id){
   const b=books.find(b=>b.id===id)||books[0];
-  stop();bid=b?b.id:null;list=b?split(b.text):[];i=-1;store.set('reader.bid',bid);
+  stop();bid=b?b.id:null;list=b?lines(b.text):[];i=-1;store.set('reader.bid',bid);
   $('pick').replaceChildren(...(books.length?books.map(b=>new Option(b.name,b.id)):[new Option('未有篇章','')]));
   $('pick').value=bid||'';show();
 }
@@ -163,15 +167,21 @@ function show(){
 }
 function say(){
   if(!synth){$('msg').textContent='此瀏覽器不支援朗讀，請用 Safari。';return}
-  const s=list[i],zh=isZh(s),sel=$(zh?'vzh':'ven').value;
-  const u=current=new SpeechSynthesisUtterance(speakable(s,zh,$('punct').checked));
-  const v=voices.find(v=>v.voiceURI===sel);
-  if(v)u.voice=v;
-  u.lang=v?v.lang:(zh?'zh-HK':'en-GB');
-  u.rate=+$('rate').value;
-  u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))$('msg').textContent='朗讀失敗，請再按「重讀」。'};
-  $('msg').textContent='';
-  synth.cancel();synth.speak(u);
+  stop();$('msg').textContent='';
+  const id=run,parts=split(list[i]);
+  const part=k=>{
+    if(id!==run||k>=parts.length)return;
+    const t=parts[k],zh=isZh(t),sel=$(zh?'vzh':'ven').value;
+    const u=current=new SpeechSynthesisUtterance(speakable(t,zh,$('punct').checked));
+    const v=voices.find(v=>v.voiceURI===sel);
+    if(v)u.voice=v;
+    u.lang=v?v.lang:(zh?'zh-HK':'en-GB');
+    u.rate=+$('rate').value;
+    u.onend=()=>{if(id===run)timer=setTimeout(()=>part(k+1),PAUSE)};
+    u.onerror=e=>{if(id===run&&!['canceled','interrupted'].includes(e.error))$('msg').textContent='朗讀失敗，請再按「重讀」。'};
+    synth.speak(u);
+  };
+  part(0);
 }
 function go(k){if(k<0||k>=list.length)return;i=k;show();say()}
 function loadVoices(){
@@ -244,7 +254,7 @@ $('cancel').onclick=()=>view('vList');
 $('save').onclick=()=>{
   const name=$('name').value.trim(),text=$('text').value;
   if(!name)return msg('請輸入篇章名稱。');
-  if(!split(text).length)return msg('請輸入內容。');
+  if(!lines(text).length)return msg('請輸入內容。');
   const item={id:editing?editing.id:Date.now().toString(36),name,text};
   const nb=editing?books.map(b=>b===editing?item:b):[...books,item];
   if(!store.set('reader.books',nb))return msg('儲存失敗。');
