@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>逐句朗讀</title>
-<meta name="claude:search" content="逐句朗讀工具：貼上中文或英文文字後，按一下讀一句，畫面不顯示內容。支援廣東話、英語、讀出標點及調節速度，亦可作默書或聽寫練習器。">
+<title>我大個了要自己溫默書</title>
+<meta name="claude:search" content="我大個了要自己溫默書，逐句朗讀工具：貼上中文或英文文字後，按一下讀一句，畫面不顯示內容。支援廣東話、英語、讀出標點及調節速度，亦可作默書或聽寫練習器。">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="逐句朗讀">
+<meta name="apple-mobile-web-app-title" content="我大個了要自己溫默書">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
@@ -19,7 +19,7 @@ section{display:flex;flex-direction:column;gap:12px;flex:1}[hidden]{display:none
 input:not([type=range]):not([type=checkbox]){font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;width:100%}
 label>select,label>textarea{width:100%;display:block}
 .pin{-webkit-text-security:disc;letter-spacing:.3em}
-h2{margin:0}button.main{background:var(--ac);color:#fff;border:0}.danger{color:#c0392b}
+h1{margin:0;font-size:1.4rem;text-align:center}h2{margin:0}button.main{background:var(--ac);color:#fff;border:0}.danger{color:#c0392b}
 .item{display:flex;gap:8px;align-items:center;margin-top:8px}.item span{flex:1;min-width:0;overflow-wrap:anywhere}
 main{max-width:460px;margin:auto;padding:16px;min-height:100vh;display:flex;flex-direction:column;gap:12px}
 button,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -38,6 +38,7 @@ input[type=range]{width:100%}
 <body>
 <main>
 <section id="vRead">
+<h1>我大個了要自己溫默書</h1>
 <label>篇章<select id="pick"></select></label>
 <div id="pos"></div>
 <button id="next">開始</button>
