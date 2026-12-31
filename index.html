@@ -44,7 +44,8 @@ input[type=range]{width:100%}
 <button id="next">開始</button>
 <div class="row"><button id="prev">上一句</button><button id="again">重讀</button><button id="reset">由頭開始</button></div>
 <label>速度 <output id="rv"></output><input id="rate" type="range" min="0.1" max="1.4" step="0.05" value="0.8"></label>
-<label>詞語之間停頓 <output id="gv"></output><input id="gap" type="range" min="0" max="2" step="0.1" value="0"></label>
+<label><input type="checkbox" id="chars"> 逐字朗讀（每個中文字單獨讀）</label>
+<label>詞語／字之間停頓 <output id="gv"></output><input id="gap" type="range" min="0" max="2" step="0.1" value="0"></label>
 <button id="manage">🔒 管理篇章</button>
 <details><summary>語音、標點及停頓</summary>
 <label>行內標點停頓 <output id="pv"></output><input id="pause" type="range" min="0.3" max="3" step="0.1" value="0.7"></label>
@@ -127,8 +128,8 @@ function split(t){
 const lines=t=>t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
 
 /* 逐詞：標點跟隨前一個詞 */
-function words(s){
-  const seg=window.Intl&&Intl.Segmenter
+function words(s,byChar){
+  const seg=!byChar&&window.Intl&&Intl.Segmenter
     ?[...new Intl.Segmenter('zh-HK',{granularity:'word'}).segment(s)].map(x=>[x.segment,x.isWordLike])
     :(s.match(/[\u3400-\u9fff]|[A-Za-z0-9]+(?:['’.][A-Za-z0-9]+)*|[^]/g)||[]).map(x=>[x,/[\u3400-\u9fffA-Za-z0-9]/.test(x)]);
   const out=[];let cur='',has=false;
@@ -185,7 +186,7 @@ function say(){
   stop();$('msg').textContent='';
   const id=run,gap=+$('gap').value,parts=[];
   for(const sent of split(list[i])){
-    const zh=isZh(sent),w=gap?words(sent):[sent];
+    const zh=isZh(sent),byChar=$('chars').checked,w=gap||byChar?words(sent,byChar):[sent];
     w.forEach((t,j)=>parts.push({t,zh,wait:j<w.length-1?gap:Math.max(gap,+$('pause').value)}));
   }
   const part=k=>{
@@ -286,6 +287,8 @@ $('rate').oninput=()=>{rv();store.set('reader.rate',+$('rate').value)};
 const gv=()=>$('gv').textContent=+$('gap').value?(+$('gap').value).toFixed(1)+' 秒':'關閉';
 $('gap').value=store.get('reader.gap')||0;gv();
 $('gap').oninput=()=>{gv();store.set('reader.gap',+$('gap').value)};
+$('chars').checked=store.get('reader.chars')===true;
+$('chars').onchange=()=>store.set('reader.chars',$('chars').checked);
 const pv=()=>$('pv').textContent=(+$('pause').value).toFixed(1)+' 秒';
 $('pause').value=store.get('reader.pause')||0.7;pv();
 $('pause').oninput=()=>{pv();store.set('reader.pause',+$('pause').value)};
