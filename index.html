@@ -126,8 +126,8 @@ function split(t){
 const lines=t=>t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
 
 /* 標點讀法 */
-const ZH={'，':'逗號',',':'逗號','。':'句號','.':'句號','？':'問號','?':'問號','！':'感嘆號','!':'感嘆號','、':'頓號','：':'冒號',':':'冒號','；':'分號',';':'分號','「':'開引號','」':'關引號','『':'開雙引號','』':'關雙引號','“':'開引號','”':'關引號','（':'開括號','）':'關括號','(':'開括號',')':'關括號','《':'開書名號','》':'關書名號','〈':'開篇名號','〉':'關篇名號','…':'省略號','—':'破折號','－':'破折號','·':'間隔號','"':'引號',"'":'引號','‘':'開引號','’':'關引號','-':'橫線'};
-const EN={',':'comma','.':'full stop','?':'question mark','!':'exclamation mark',':':'colon',';':'semicolon','"':'quote',"'":'quote','“':'open quote','”':'close quote','‘':'open quote','’':'close quote','(':'open bracket',')':'close bracket','…':'ellipsis','—':'dash','–':'dash','-':'hyphen'};
+const ZH={'．':'句號','–':'破折號','＂':'引號','＇':'引號','，':'逗號',',':'逗號','。':'句號','.':'句號','？':'問號','?':'問號','！':'感嘆號','!':'感嘆號','、':'頓號','：':'冒號',':':'冒號','；':'分號',';':'分號','「':'開引號','」':'關引號','『':'開雙引號','』':'關雙引號','“':'開引號','”':'關引號','（':'開括號','）':'關括號','(':'開括號',')':'關括號','《':'開書名號','》':'關書名號','〈':'開篇名號','〉':'關篇名號','…':'省略號','—':'破折號','－':'破折號','·':'間隔號','"':'引號',"'":'引號','‘':'開引號','’':'關引號','-':'橫線'};
+const EN={'，':'comma','。':'full stop','．':'full stop','？':'question mark','！':'exclamation mark','：':'colon','；':'semicolon','、':'comma','（':'open bracket','）':'close bracket','「':'open quote','」':'close quote','『':'open quote','』':'close quote','《':'open title mark','》':'close title mark','〈':'open title mark','〉':'close title mark','＂':'quote','＇':'quote','－':'dash','·':'dot',',':'comma','.':'full stop','?':'question mark','!':'exclamation mark',':':'colon',';':'semicolon','"':'quote',"'":'quote','“':'open quote','”':'close quote','‘':'open quote','’':'close quote','(':'open bracket',')':'close bracket','…':'ellipsis','—':'dash','–':'dash','-':'hyphen'};
 const isZh=s=>/[\u3400-\u9fff]/.test(s);
 function speakable(s,zh,punct){
   if(!punct)return s;
