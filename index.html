@@ -43,7 +43,8 @@ input[type=range]{width:100%}
 <div id="pos"></div>
 <button id="next">開始</button>
 <div class="row"><button id="prev">上一句</button><button id="again">重讀</button><button id="reset">由頭開始</button></div>
-<label>速度 <output id="rv"></output><input id="rate" type="range" min="0.4" max="1.4" step="0.05" value="0.8"></label>
+<label>速度 <output id="rv"></output><input id="rate" type="range" min="0.1" max="1.4" step="0.05" value="0.8"></label>
+<label>詞語之間停頓 <output id="gv"></output><input id="gap" type="range" min="0" max="2" step="0.1" value="0"></label>
 <button id="manage">🔒 管理篇章</button>
 <details><summary>語音、標點及停頓</summary>
 <label>行內標點停頓 <output id="pv"></output><input id="pause" type="range" min="0.3" max="3" step="0.1" value="0.7"></label>
@@ -125,6 +126,20 @@ function split(t){
 
 const lines=t=>t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
 
+/* 逐詞：標點跟隨前一個詞 */
+function words(s){
+  const seg=window.Intl&&Intl.Segmenter
+    ?[...new Intl.Segmenter('zh-HK',{granularity:'word'}).segment(s)].map(x=>[x.segment,x.isWordLike])
+    :(s.match(/[\u3400-\u9fff]|[A-Za-z0-9]+(?:['’.][A-Za-z0-9]+)*|[^]/g)||[]).map(x=>[x,/[\u3400-\u9fffA-Za-z0-9]/.test(x)]);
+  const out=[];let cur='',has=false;
+  for(const [t,w] of seg){
+    if(w&&has){out.push(cur.trim());cur=''}
+    cur+=t;has=has||w;
+  }
+  if(cur.trim())out.push(cur.trim());
+  return out;
+}
+
 /* 標點讀法 */
 const ZH={'．':'句號','–':'破折號','＂':'引號','＇':'引號','，':'逗號',',':'逗號','。':'句號','.':'句號','？':'問號','?':'問號','！':'感嘆號','!':'感嘆號','、':'頓號','：':'冒號',':':'冒號','；':'分號',';':'分號','「':'開引號','」':'關引號','『':'開雙引號','』':'關雙引號','“':'開引號','”':'關引號','（':'開括號','）':'關括號','(':'開括號',')':'關括號','《':'開書名號','》':'關書名號','〈':'開篇名號','〉':'關篇名號','…':'省略號','—':'破折號','－':'破折號','·':'間隔號','"':'引號',"'":'引號','‘':'開引號','’':'關引號','-':'橫線'};
 const EN={'，':'comma','。':'full stop','．':'full stop','？':'question mark','！':'exclamation mark','：':'colon','；':'semicolon','、':'comma','（':'open bracket','）':'close bracket','「':'open quote','」':'close quote','『':'open quote','』':'close quote','《':'open title mark','》':'close title mark','〈':'open title mark','〉':'close title mark','＂':'quote','＇':'quote','－':'dash','·':'dot',',':'comma','.':'full stop','?':'question mark','!':'exclamation mark',':':'colon',';':'semicolon','"':'quote',"'":'quote','“':'open quote','”':'close quote','‘':'open quote','’':'close quote','(':'open bracket',')':'close bracket','…':'ellipsis','—':'dash','–':'dash','-':'hyphen'};
@@ -168,16 +183,20 @@ function show(){
 function say(){
   if(!synth){$('msg').textContent='此瀏覽器不支援朗讀，請用 Safari。';return}
   stop();$('msg').textContent='';
-  const id=run,parts=split(list[i]);
+  const id=run,gap=+$('gap').value,parts=[];
+  for(const sent of split(list[i])){
+    const zh=isZh(sent),w=gap?words(sent):[sent];
+    w.forEach((t,j)=>parts.push({t,zh,wait:j<w.length-1?gap:Math.max(gap,+$('pause').value)}));
+  }
   const part=k=>{
     if(id!==run||k>=parts.length)return;
-    const t=parts[k],zh=isZh(t),sel=$(zh?'vzh':'ven').value;
+    const {t,zh,wait}=parts[k],sel=$(zh?'vzh':'ven').value;
     const u=current=new SpeechSynthesisUtterance(speakable(t,zh,$('punct').checked));
     const v=voices.find(v=>v.voiceURI===sel);
     if(v)u.voice=v;
     u.lang=v?v.lang:(zh?'zh-HK':'en-GB');
     u.rate=+$('rate').value;
-    u.onend=()=>{if(id===run)timer=setTimeout(()=>part(k+1),+$('pause').value*1000)};
+    u.onend=()=>{if(id===run)timer=setTimeout(()=>part(k+1),wait*1000)};
     u.onerror=e=>{if(id===run&&!['canceled','interrupted'].includes(e.error))$('msg').textContent='朗讀失敗，請再按「重讀」。'};
     synth.speak(u);
   };
@@ -264,6 +283,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('vRead')
 const rv=()=>$('rv').textContent=(+$('rate').value).toFixed(2)+'×';
 $('rate').value=store.get('reader.rate')||0.8;rv();
 $('rate').oninput=()=>{rv();store.set('reader.rate',+$('rate').value)};
+const gv=()=>$('gv').textContent=+$('gap').value?(+$('gap').value).toFixed(1)+' 秒':'關閉';
+$('gap').value=store.get('reader.gap')||0;gv();
+$('gap').oninput=()=>{gv();store.set('reader.gap',+$('gap').value)};
 const pv=()=>$('pv').textContent=(+$('pause').value).toFixed(1)+' 秒';
 $('pause').value=store.get('reader.pause')||0.7;pv();
 $('pause').oninput=()=>{pv();store.set('reader.pause',+$('pause').value)};
