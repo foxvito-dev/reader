@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>逐句朗讀</title>
+<meta name="claude:search" content="逐句朗讀工具：貼上中文或英文文字後，按一下讀一句，畫面不顯示內容。支援廣東話、英語、讀出標點及調節速度，亦可作默書或聽寫練習器。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="逐句朗讀">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--bg:#f6f5f1;--fg:#1d1d1b;--card:#fff;--ac:#1f6f5c;--line:#d8d5cc}
+@media (prefers-color-scheme:dark){:root{--bg:#151614;--fg:#eee;--card:#22231f;--ac:#3f9c84;--line:#3a3b36}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 -apple-system,"PingFang HK",sans-serif}
+main{max-width:460px;margin:auto;padding:16px;min-height:100vh;display:flex;flex-direction:column;gap:12px}
+button,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+button{touch-action:manipulation}
+button:disabled{opacity:.4}
+.row{display:flex;gap:12px}.row>*{flex:1;min-width:0}
+#pos{text-align:center;font-size:2rem;font-variant-numeric:tabular-nums;margin:12px 0}
+#next{flex:1;min-height:40vh;background:var(--ac);color:#fff;border:0;font-size:2.2rem}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+details>*:not(summary){margin-top:12px;width:100%}
+label{display:block}
+input[type=range]{width:100%}
+#msg{font-size:.9rem;text-align:center;min-height:1.5em;margin:0}
+</style>
+</head>
+<body>
+<main>
+<div id="pos">未有內容</div>
+<button id="next">下一句</button>
+<div class="row"><button id="prev">上一句</button><button id="again">重讀</button><button id="reset">由頭開始</button></div>
+<label>速度 <output id="rv"></output><input id="rate" type="range" min="0.4" max="1.4" step="0.05" value="0.8"></label>
+<p id="msg" role="status"></p>
+<details id="set"><summary>設定</summary>
+<textarea id="text" rows="6" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="在此貼上文字"></textarea>
+<button id="save">儲存文字</button>
+<button id="clear">清除已儲存文字</button>
+<label><input type="checkbox" id="punct" checked> 讀出標點符號</label>
+<label>中文語音<select id="vzh"></select></label>
+<label>英文語音<select id="ven"></select></label>
+</details>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
+
+/* 分句 */
+function split(t){
+  const out=[],close='」』”’）)】》〉"\'',abbr=/(?:^|[^A-Za-z])(Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|etc|e\.g|i\.e)$/i;
+  for(const line of t.split(/\r?\n/)){
+    let s='';
+    for(let i=0;i<line.length;i++){
+      const c=line[i];s+=c;
+      let end='。！？!?…'.includes(c);
+      if(c==='.'){
+        const n=line[i+1]||'';
+        end=(n===''||/[\s"'”’)）\u3400-\u9fff.]/.test(n))&&!abbr.test(s.slice(0,-1));
+      }
+      if(!end)continue;
+      while(i+1<line.length&&('。！？!?….'+close).includes(line[i+1])){
+        const n=line[i+1];
+        if((n==='"'||n==="'")&&/\s|^$/.test(line[i])&&line[i+2]&&!/\s/.test(line[i+2]))break;
+        s+=line[++i];
+      }
+      if(s.trim())out.push(s.trim());s='';
+    }
+    if(s.trim())out.push(s.trim());
+  }
+  return out;
+}
+
+/* 標點讀法 */
+const ZH={'，':'逗號',',':'逗號','。':'句號','.':'句號','？':'問號','?':'問號','！':'感嘆號','!':'感嘆號','、':'頓號','：':'冒號',':':'冒號','；':'分號',';':'分號','「':'開引號','」':'關引號','『':'開雙引號','』':'關雙引號','“':'開引號','”':'關引號','（':'開括號','）':'關括號','(':'開括號',')':'關括號','《':'開書名號','》':'關書名號','〈':'開篇名號','〉':'關篇名號','…':'省略號','—':'破折號','－':'破折號','·':'間隔號','"':'引號',"'":'引號','‘':'開引號','’':'關引號','-':'橫線'};
+const EN={',':'comma','.':'full stop','?':'question mark','!':'exclamation mark',':':'colon',';':'semicolon','"':'quote',"'":'quote','“':'open quote','”':'close quote','‘':'open quote','’':'close quote','(':'open bracket',')':'close bracket','…':'ellipsis','—':'dash','–':'dash','-':'hyphen'};
+const isZh=s=>/[\u3400-\u9fff]/.test(s);
+function speakable(s,zh,punct){
+  if(!punct)return s;
+  s=s.replace(/……|\.{3,}/g,'…').replace(/——|--/g,'—');
+  const map=zh?ZH:EN,sep=zh?'，':', ';
+  let out='';
+  for(let i=0;i<s.length;i++){
+    const c=s[i],p=s[i-1]||'',n=s[i+1]||'';
+    const inWord=/[A-Za-z]/.test(p)&&/[A-Za-z]/.test(n),inNum=/\d/.test(p)&&/\d/.test(n);
+    if((c==="'"||c==='’')&&(inWord||(/s/i.test(p)&&/\s/.test(n)&&!/['‘]/.test(s.slice(0,i))))){out+=c;continue}
+    if('.,:'.includes(c)&&inNum){out+=c;continue}
+    if(c==='.'&&/(?:^|[^A-Za-z])(Mr|Mrs|Ms|Dr|Prof|St)$/i.test(s.slice(0,i))){out+=c;continue}
+    out+=map[c]?sep+map[c]+sep:c;
+  }
+  return out.replace(/([，,]\s*){2,}/g,sep).replace(/^[，,\s]+|[，,\s]+$/g,'');
+}
+
+/* 狀態 */
+let list=split(store.get('reader.text')||''),i=-1,voices=[],current;
+const synth=window.speechSynthesis;
+function show(){
+  const n=list.length;
+  $('pos').textContent=n?(i<0?'共 '+n+' 句':'第 '+(i+1)+' / '+n+' 句'):'未有內容';
+  $('next').textContent=i<0?'開始':i>=n-1?'已到最後一句':'下一句';
+  $('next').disabled=!n||i>=n-1;
+  $('prev').disabled=i<=0;$('again').disabled=i<0;$('reset').disabled=i<0;
+  $('text').placeholder=n?'已儲存 '+n+' 句（不會顯示）。貼上新文字會取代。':'在此貼上文字';
+}
+function say(){
+  if(!synth){$('msg').textContent='此瀏覽器不支援朗讀，請用 Safari。';return}
+  const s=list[i],zh=isZh(s),sel=$(zh?'vzh':'ven').value;
+  const u=current=new SpeechSynthesisUtterance(speakable(s,zh,$('punct').checked));
+  const v=voices.find(v=>v.voiceURI===sel);
+  if(v)u.voice=v;
+  u.lang=v?v.lang:(zh?'zh-HK':'en-GB');
+  u.rate=+$('rate').value;
+  u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))$('msg').textContent='朗讀失敗，請再按「重讀」。'};
+  $('msg').textContent='';
+  synth.cancel();synth.speak(u);
+}
+function go(k){if(k<0||k>=list.length)return;i=k;show();say()}
+function loadVoices(){
+  voices=synth?synth.getVoices():[];
+  for(const [id,re] of [['vzh',/^(zh[-_]HK|yue)/i],['ven',/^en[-_]/i]]){
+    const el=$(id),keep=el.value||store.get('reader.'+id),m=voices.filter(v=>re.test(v.lang));
+    el.replaceChildren(new Option('系統預設',''),...m.map(v=>new Option(v.name+' ('+v.lang+')',v.voiceURI)));
+    if(m.some(v=>v.voiceURI===keep))el.value=keep;
+  }
+  if(voices.length&&!voices.some(v=>/^(zh[-_]HK|yue)/i.test(v.lang)))$('msg').textContent='找不到廣東話語音，請在 iPhone 輔助使用的語音設定下載中文（香港）語音。';
+}
+$('next').onclick=()=>go(i+1);
+$('prev').onclick=()=>go(i-1);
+$('again').onclick=()=>go(i);
+$('reset').onclick=()=>{synth&&synth.cancel();i=-1;show()};
+$('save').onclick=()=>{
+  const t=$('text').value,l=split(t);
+  if(!l.length){$('msg').textContent='請先貼上文字。';return}
+  synth&&synth.cancel();list=l;i=-1;
+  const ok=store.set('reader.text',t);
+  $('text').value='';$('set').open=false;show();
+  $('msg').textContent=ok?'已儲存。':'只能暫存，關閉頁面後需重新貼上。';
+};
+$('clear').onclick=()=>{synth&&synth.cancel();list=[];i=-1;store.set('reader.text','');$('text').value='';show();$('msg').textContent='已清除。'};
+const rv=()=>$('rv').textContent=(+$('rate').value).toFixed(2)+'×';
+$('rate').value=store.get('reader.rate')||0.8;rv();
+$('rate').oninput=()=>{rv();store.set('reader.rate',+$('rate').value)};
+$('punct').checked=store.get('reader.punct')!==false;
+$('punct').onchange=()=>store.set('reader.punct',$('punct').checked);
+for(const id of ['vzh','ven'])$(id).onchange=()=>store.set('reader.'+id,$(id).value);
+loadVoices();if(synth)synth.onvoiceschanged=loadVoices;
+const boot=d=>{if(d&&d.i<list.length)i=d.i;if(d&&d.draft)$('text').value=d.draft;show()};
+window.claude?.hot?.snapshot(()=>({i,draft:$('text').value}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{if(!list.length)$('msg').textContent='離線功能已就緒。'}).catch(()=>{$('msg').textContent='離線功能未能啟用，請連線後重新開啟。'});
+}
+</script>
+</body>
+</html>
