@@ -26,8 +26,11 @@ button,select,textarea{font:inherit;color:inherit;background:var(--card);border:
 button{touch-action:manipulation}
 button:disabled{opacity:.4}
 .row{display:flex;gap:12px}.row>*{flex:1;min-width:0}
-#pos{text-align:center;font-size:2rem;font-variant-numeric:tabular-nums;margin:12px 0}
-#next{flex:1;min-height:40vh;background:var(--ac);color:#fff;border:0;font-size:2.2rem}
+.head{display:grid;grid-template-columns:56px 1fr 56px;align-items:center}
+#pos{grid-column:2;text-align:center;font-size:2rem;font-variant-numeric:tabular-nums}
+#reset{grid-column:3;grid-row:1;width:56px;height:56px;padding:0;display:flex;align-items:center;justify-content:center}
+#again{flex:1;min-height:28vh;background:var(--ac);color:#fff;border:0;font-size:2.2rem}
+.nav>button{min-height:18vh;font-size:1.6rem;border:2px solid var(--ac)}
 details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
 details>*:not(summary){margin-top:12px;width:100%}
 label{display:block}
@@ -40,9 +43,9 @@ input[type=range]{width:100%}
 <section id="vRead">
 <h1>我大個了要自己溫默書</h1>
 <label>篇章<select id="pick"></select></label>
-<div id="pos"></div>
-<button id="next">開始</button>
-<div class="row"><button id="prev">上一句</button><button id="again">重讀</button><button id="reset">由頭開始</button></div>
+<div class="head"><div id="pos"></div><button id="reset" aria-label="由頭開始" title="由頭開始"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button></div>
+<button id="again">開始</button>
+<div class="row nav"><button id="prev">上一句</button><button id="next">下一句</button></div>
 <label>速度 <output id="rv"></output><input id="rate" type="range" min="0.1" max="1.4" step="0.05" value="0.8"></label>
 <button id="manage">🔒 管理篇章</button>
 <details><summary>⚙️ 設定</summary>
@@ -179,9 +182,10 @@ function choose(id){
 function show(){
   const n=list.length;
   $('pos').textContent=n?(i<0?'共 '+n+' 句':'第 '+(i+1)+' / '+n+' 句'):'請先新增篇章';
-  $('next').textContent=i<0?'開始':i>=n-1?'已到最後一句':'下一句';
+  $('again').textContent=i<0?'開始':'重讀';
+  $('next').textContent=i>=0&&i>=n-1?'已到最後一句':'下一句';
   $('next').disabled=!n||i>=n-1;
-  $('prev').disabled=i<=0;$('again').disabled=i<0;$('reset').disabled=i<0;
+  $('again').disabled=!n;$('prev').disabled=i<=0;$('reset').disabled=i<0;
 }
 function say(){
   if(!synth){$('msg').textContent='此瀏覽器不支援朗讀，請用 Safari。';return}
@@ -217,7 +221,7 @@ function loadVoices(){
 }
 $('next').onclick=()=>go(i+1);
 $('prev').onclick=()=>go(i-1);
-$('again').onclick=()=>go(i);
+$('again').onclick=()=>go(i<0?0:i);
 $('reset').onclick=()=>{stop();i=-1;show()};
 $('pick').onchange=()=>choose($('pick').value);
 
